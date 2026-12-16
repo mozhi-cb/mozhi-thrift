@@ -1,0 +1,15 @@
+import mozhi_thrift
+
+let schema = {
+    name: "User",
+    fields: [
+        {id: 1, name: "name", type: "string", required: true},
+        {id: 2, name: "age", type: "i32"}
+    ]
+}
+
+let user = {name: "Crossberry", age: 25}
+let encoded = mozhi_thrift.encode(user, schema, "compact")
+let decoded = mozhi_thrift.decode(encoded, schema, "compact")
+echo(decoded.name)
+echo(decoded.age)

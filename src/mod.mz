@@ -1,0 +1,9 @@
+# Source-package entry.
+#
+# The import-facing implementation is the native MZX module configured below.
+# Source-only installation cannot execute the C++ implementation; use an
+# MZX-capable Mozhi runtime or build the native shared module with make.
+
+pub fn version() {
+    return "0.1.0"
+}

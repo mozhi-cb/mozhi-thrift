@@ -1,0 +1,37 @@
+[package]
+name = "mozhi-thrift"
+version = "0.1.0"
+description = "Native Thrift Binary and Compact struct protocols for Mozhi"
+type = "library"
+license = "MIT"
+main = "src/mod.mz"
+
+[build]
+language = "cpp"
+workflow = "Makefile"
+sources = ["native/src/*.cpp"]
+include = ["native/include"]
+
+[release]
+enabled = true
+format = "mzx"
+artifact = "mozhi-thrift.mzx"
+install = "binary-only"
+
+[release.platforms]
+linux-x86_64 = "mozhi-thrift-linux-x86_64.mzx"
+linux-aarch64 = "mozhi-thrift-linux-aarch64.mzx"
+
+[mzx]
+module = "thrift"
+abi = "1"
+
+[mzx.exports]
+version = 0
+protocol = 1
+validate = 2
+encode = 2
+decode = 2
+
+[exports]
+module = "thrift"
