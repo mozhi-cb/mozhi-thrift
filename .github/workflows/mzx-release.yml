@@ -1,0 +1,86 @@
+name: Release MZX package
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (for example v0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release-linux-x86_64:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve release ref
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "RELEASE_TAG=${{ inputs.tag }}" >> "$GITHUB_ENV"
+          else
+            echo "RELEASE_TAG=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Download and verify Mozhi
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/mozhi"
+          gh api repos/crossberry-in/mozhi-doc/releases/latest \
+            --jq '.assets[] | select(.name=="mozhi-interpreter-linux-x86_64" or .name=="checksums-sha256.txt") | [.name,.browser_download_url] | @tsv' |
+            while IFS=$'\t' read -r name url; do
+              curl -fL "$url" -o "$RUNNER_TEMP/mozhi/$name"
+            done
+          cd "$RUNNER_TEMP/mozhi"
+          sha256sum -c --ignore-missing checksums-sha256.txt
+          chmod 755 mozhi-interpreter-linux-x86_64
+          sudo mv mozhi-interpreter-linux-x86_64 /usr/local/bin/mz
+
+      - name: Verify tag and manifest version
+        shell: bash
+        run: |
+          manifest_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' mozhi.toml | head -1)
+          if [ "v${manifest_version}" != "${RELEASE_TAG}" ]; then
+            echo "Tag ${RELEASE_TAG} does not match manifest version v${manifest_version}" >&2
+            exit 1
+          fi
+          mz --version
+
+      - name: Build MZX package
+        shell: bash
+        run: |
+          mz pkg verify .
+          mz pkg build . --format mzx --rebuild
+          mz pkg verify build/mozhi-thrift-linux-x86_64.mzx
+          sha256sum build/mozhi-thrift-linux-x86_64.mzx |
+            awk '{print $1 "  mozhi-thrift-linux-x86_64.mzx"}' \
+            > build/mozhi-thrift-linux-x86_64.mzx.sha256
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if ! gh release view "$RELEASE_TAG" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --title "mozhi-thrift ${RELEASE_TAG}" \
+              --notes "Native Mozhi Thrift MZX package for Linux x86_64."
+          fi
+
+          gh release upload "$RELEASE_TAG" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --clobber \
+            build/mozhi-thrift-linux-x86_64.mzx \
+            build/mozhi-thrift-linux-x86_64.mzx.sha256

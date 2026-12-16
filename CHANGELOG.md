@@ -8,3 +8,4 @@
   and `decode`.
 - Added input-size, container-count, and recursion limits.
 - Added native protocol and MZX adapter tests.
+- Added a tag-triggered GitHub Actions workflow for Linux x86_64 MZX releases.
