@@ -15,8 +15,20 @@ permissions:
   contents: write
 
 jobs:
-  release-linux-x86_64:
-    runs-on: ubuntu-latest
+  build:
+    name: ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x86_64
+            runner: ubuntu-latest
+            mozhi_asset: mozhi-interpreter-linux-x86_64
+          - platform: linux-aarch64
+            runner: ubuntu-24.04-arm
+            mozhi_asset: mozhi-interpreter-linux-arm64
+
+    runs-on: ${{ matrix.runner }}
 
     steps:
       - name: Checkout
@@ -34,18 +46,20 @@ jobs:
       - name: Download and verify Mozhi
         env:
           GH_TOKEN: ${{ github.token }}
+          MOZHI_ASSET: ${{ matrix.mozhi_asset }}
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/mozhi"
           gh api repos/crossberry-in/mozhi-doc/releases/latest \
-            --jq '.assets[] | select(.name=="mozhi-interpreter-linux-x86_64" or .name=="checksums-sha256.txt") | [.name,.browser_download_url] | @tsv' |
+            --jq '.assets[] | select(.name=="checksums-sha256.txt" or .name==env.MOZHI_ASSET) | [.name,.browser_download_url] | @tsv' |
             while IFS=$'\t' read -r name url; do
               curl -fL "$url" -o "$RUNNER_TEMP/mozhi/$name"
             done
+
           cd "$RUNNER_TEMP/mozhi"
           sha256sum -c --ignore-missing checksums-sha256.txt
-          chmod 755 mozhi-interpreter-linux-x86_64
-          sudo mv mozhi-interpreter-linux-x86_64 /usr/local/bin/mz
+          chmod 755 "$MOZHI_ASSET"
+          sudo mv "$MOZHI_ASSET" /usr/local/bin/mz
 
       - name: Verify tag and manifest version
         shell: bash
@@ -57,17 +71,51 @@ jobs:
           fi
           mz --version
 
-      - name: Build MZX package
+      - name: Build and verify MZX package
         shell: bash
         run: |
           mz pkg verify .
           mz pkg build . --format mzx --rebuild
-          mz pkg verify build/mozhi-thrift-linux-x86_64.mzx
-          sha256sum build/mozhi-thrift-linux-x86_64.mzx |
-            awk '{print $1 "  mozhi-thrift-linux-x86_64.mzx"}' \
-            > build/mozhi-thrift-linux-x86_64.mzx.sha256
 
-      - name: Publish GitHub release
+          artifact="build/mozhi-thrift-${{ matrix.platform }}.mzx"
+          mz pkg verify "$artifact"
+          sha256sum "$artifact" |
+            awk -v name="mozhi-thrift-${{ matrix.platform }}.mzx" \
+              '{print $1 "  " name}' \
+            > "${artifact}.sha256"
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mozhi-thrift-${{ matrix.platform }}
+          path: |
+            build/mozhi-thrift-${{ matrix.platform }}.mzx
+            build/mozhi-thrift-${{ matrix.platform }}.mzx.sha256
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Resolve release ref
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "RELEASE_TAG=${{ inputs.tag }}" >> "$GITHUB_ENV"
+          else
+            echo "RELEASE_TAG=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Download platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: mozhi-thrift-*
+          path: release
+          merge-multiple: true
+
+      - name: Publish assets
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -76,11 +124,13 @@ jobs:
             gh release create "$RELEASE_TAG" \
               --repo "${GITHUB_REPOSITORY}" \
               --title "mozhi-thrift ${RELEASE_TAG}" \
-              --notes "Native Mozhi Thrift MZX package for Linux x86_64."
+              --notes "Native Mozhi Thrift MZX packages for Linux x86_64 and Linux ARM64."
           fi
 
           gh release upload "$RELEASE_TAG" \
             --repo "${GITHUB_REPOSITORY}" \
             --clobber \
-            build/mozhi-thrift-linux-x86_64.mzx \
-            build/mozhi-thrift-linux-x86_64.mzx.sha256
+            release/mozhi-thrift-linux-x86_64.mzx \
+            release/mozhi-thrift-linux-x86_64.mzx.sha256 \
+            release/mozhi-thrift-linux-aarch64.mzx \
+            release/mozhi-thrift-linux-aarch64.mzx.sha256
