@@ -534,7 +534,7 @@ Protocol protocol_from_arg(const mz_value* args, std::size_t argc,
 }
 
 mz_value* export_version(const mz_value*, std::size_t) {
-    return make_string("0.1.0", 5);
+    return make_string("0.1.1", 5);
 }
 
 mz_value* export_protocol(const mz_value* args, std::size_t argc) {
@@ -632,7 +632,7 @@ const mz_export exports[] = {
 
 const mz_module_desc descriptor = {
     "mozhi-thrift",
-    "0.1.0",
+    "0.1.1",
     MZX_ABI_VERSION,
     sizeof(exports) / sizeof(exports[0]),
     exports,

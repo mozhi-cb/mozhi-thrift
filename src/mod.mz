@@ -5,5 +5,5 @@
 # MZX-capable Mozhi runtime or build the native shared module with make.
 
 pub fn version() {
-    return "0.1.0"
+    return "0.1.1"
 }

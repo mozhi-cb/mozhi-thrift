@@ -122,7 +122,7 @@ int main() {
     auto* version_value = version->fn(version_args, 0);
     mz_value_free(version_args);
     assert(version_value && version_value->type == MZ_VALUE_STRING);
-    assert(std::string(version_value->as.s.ptr, version_value->as.s.len) == "0.1.0");
+    assert(std::string(version_value->as.s.ptr, version_value->as.s.len) == "0.1.1");
     mz_value_free(version_value);
 
     auto* encode_args = args({user_value(), schema(), string("compact")});

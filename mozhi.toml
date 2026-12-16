@@ -1,6 +1,6 @@
 [package]
 name = "mozhi-thrift"
-version = "0.1.0"
+version = "0.1.1"
 description = "Native Thrift Binary and Compact struct protocols for Mozhi"
 type = "library"
 license = "MIT"
@@ -15,7 +15,7 @@ include = ["native/include"]
 [release]
 enabled = true
 format = "mzx"
-artifact = "mozhi-thrift.mzx"
+artifact = "mozhi-thrift-linux-x86_64.mzx"
 install = "binary-only"
 
 [release.platforms]
